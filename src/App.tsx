@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AnswerInput } from './components/AnswerInput';
 import { FeedbackCard } from './components/FeedbackCard';
 import { QuestionCard } from './components/QuestionCard';
-import { getPresetFeedback, type Feedback } from './services/feedbackService';
+import { getFeedback, type Feedback } from './services/feedbackService';
 import type { Question } from './types/question';
 
 const CURRENT_QUESTION_KEY = 'srm-english-feed-current-question';
@@ -22,6 +22,8 @@ export default function App() {
   const [answer, setAnswer] = useState('');
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [error, setError] = useState('');
+  const [feedbackError, setFeedbackError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const currentQuestion = questions[currentIndex];
   const answerKey = useMemo(
@@ -52,6 +54,7 @@ export default function App() {
     window.localStorage.setItem(CURRENT_QUESTION_KEY, String(currentIndex));
     setAnswer(window.localStorage.getItem(answerKey) ?? '');
     setFeedback(null);
+    setFeedbackError('');
   }, [answerKey, currentIndex, currentQuestion]);
 
   useEffect(() => {
@@ -60,12 +63,22 @@ export default function App() {
     }
   }, [answer, answerKey]);
 
-  function handleFeedback() {
+  async function handleFeedback() {
     if (!currentQuestion || !answer.trim()) {
       return;
     }
 
-    setFeedback(getPresetFeedback(currentQuestion, answer));
+    setIsSubmitting(true);
+    setFeedbackError('');
+
+    try {
+      setFeedback(await getFeedback(currentQuestion, answer));
+    } catch (caught) {
+      setFeedback(null);
+      setFeedbackError(caught instanceof Error ? caught.message : 'Unable to get feedback.');
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   function handleNextQuestion() {
@@ -95,7 +108,15 @@ export default function App() {
   return (
     <main className="app-shell">
       <QuestionCard question={currentQuestion} current={currentIndex + 1} total={questions.length} />
-      <AnswerInput value={answer} onChange={setAnswer} onSubmit={handleFeedback} />
+      <AnswerInput value={answer} isSubmitting={isSubmitting} onChange={setAnswer} onSubmit={handleFeedback} />
+      {feedbackError ? (
+        <section className="feedback-error" aria-live="polite">
+          <p>{feedbackError}</p>
+          <button className="retry-button" type="button" onClick={handleFeedback} disabled={isSubmitting}>
+            Retry
+          </button>
+        </section>
+      ) : null}
       {feedback ? <FeedbackCard feedback={feedback} /> : null}
       <button className="next-button" type="button" onClick={handleNextQuestion}>
         Next Question

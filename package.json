@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "pages:dev": "npm run build && npx wrangler pages dev dist",
     "preview": "vite preview"
   },
   "dependencies": {

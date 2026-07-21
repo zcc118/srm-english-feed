@@ -25,8 +25,12 @@ export function FeedbackCard({ feedback }: FeedbackCardProps) {
       </div>
       <div className="feedback-block expression">
         <h2>Useful Expression</h2>
-        <p>{feedback.expression}</p>
-        <span>{feedback.meaning}</span>
+        {feedback.expressions.map((expression) => (
+          <div className="expression-row" key={expression.phrase}>
+            <p>{expression.phrase}</p>
+            <span>{expression.meaning}</span>
+          </div>
+        ))}
       </div>
     </section>
   );

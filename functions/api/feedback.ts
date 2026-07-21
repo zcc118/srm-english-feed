@@ -1,0 +1,218 @@
+type Env = {
+  GEMINI_API_KEY?: string;
+  GEMINI_MODEL?: string;
+};
+
+type PagesContext = {
+  request: Request;
+  env: Env;
+};
+
+type FeedbackRequest = {
+  question?: string;
+  answer?: string;
+  module?: string;
+};
+
+type FeedbackResponse = {
+  corrected: string;
+  natural: string;
+  mainIssue: string;
+  expressions: Array<{
+    phrase: string;
+    meaning: string;
+  }>;
+};
+
+type GeminiResponse = {
+  candidates?: Array<{
+    content?: {
+      parts?: Array<{
+        text?: string;
+      }>;
+    };
+  }>;
+  error?: {
+    message?: string;
+  };
+};
+
+const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash-lite';
+
+const responseSchema = {
+  type: 'object',
+  properties: {
+    corrected: {
+      type: 'string',
+      description: 'Only correct clear grammar and wording errors. Preserve the user sentence as much as possible.'
+    },
+    natural: {
+      type: 'string',
+      description: 'A more natural business English version that preserves the same business meaning.'
+    },
+    mainIssue: {
+      type: 'string',
+      description: 'Brief Chinese explanation of the most important issue.'
+    },
+    expressions: {
+      type: 'array',
+      minItems: 1,
+      maxItems: 2,
+      items: {
+        type: 'object',
+        properties: {
+          phrase: {
+            type: 'string',
+            description: 'A useful English phrase worth learning.'
+          },
+          meaning: {
+            type: 'string',
+            description: 'Chinese meaning of the phrase.'
+          }
+        },
+        required: ['phrase', 'meaning']
+      }
+    }
+  },
+  required: ['corrected', 'natural', 'mainIssue', 'expressions']
+};
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8'
+    }
+  });
+}
+
+function isFeedbackResponse(value: unknown): value is FeedbackResponse {
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
+
+  const feedback = value as FeedbackResponse;
+
+  return (
+    typeof feedback.corrected === 'string' &&
+    typeof feedback.natural === 'string' &&
+    typeof feedback.mainIssue === 'string' &&
+    Array.isArray(feedback.expressions) &&
+    feedback.expressions.length > 0 &&
+    feedback.expressions.every(
+      (expression) => typeof expression.phrase === 'string' && typeof expression.meaning === 'string'
+    )
+  );
+}
+
+function getGeminiText(response: GeminiResponse) {
+  return response.candidates?.[0]?.content?.parts
+    ?.map((part) => part.text)
+    .filter(Boolean)
+    .join('')
+    .trim();
+}
+
+function buildPrompt(payload: Required<FeedbackRequest>) {
+  return [
+    'You are an English coach for Chinese adult learners working with SRM, procurement, supplier management, and enterprise software implementation.',
+    '',
+    'Return only JSON that matches the schema.',
+    'Do not output Markdown.',
+    'Do not over-criticize.',
+    'Do not force a rewrite when the original sentence is already correct.',
+    'The corrected field should preserve the user answer as much as possible and only fix clear grammar or wording mistakes.',
+    'The natural field may reorganize the sentence, but it must not change the business meaning.',
+    'The mainIssue field must be a brief Chinese explanation.',
+    '',
+    `Module: ${payload.module}`,
+    `Question: ${payload.question}`,
+    `User answer: ${payload.answer}`
+  ].join('\n');
+}
+
+export async function onRequestPost({ request, env }: PagesContext) {
+  if (!env.GEMINI_API_KEY) {
+    return json({ error: 'GEMINI_API_KEY is not configured.' }, 500);
+  }
+
+  let payload: FeedbackRequest;
+
+  try {
+    payload = await request.json();
+  } catch {
+    return json({ error: 'Invalid JSON request body.' }, 400);
+  }
+
+  const question = payload.question?.trim();
+  const answer = payload.answer?.trim();
+  const moduleName = payload.module?.trim();
+
+  if (!question || !answer || !moduleName) {
+    return json({ error: 'question, answer, and module are required.' }, 400);
+  }
+
+  if (answer.length > 2000) {
+    return json({ error: 'Answer is too long. Please keep it under 2000 characters.' }, 400);
+  }
+
+  const model = env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+
+  const geminiResponse = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'x-goog-api-key': env.GEMINI_API_KEY,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            {
+              text: buildPrompt({
+                question,
+                answer,
+                module: moduleName
+              })
+            }
+          ]
+        }
+      ],
+      generationConfig: {
+        temperature: 0.2,
+        responseFormat: {
+          text: {
+            mimeType: 'application/json',
+            schema: responseSchema
+          }
+        }
+      }
+    })
+  });
+
+  const geminiBody = (await geminiResponse.json().catch(() => null)) as GeminiResponse | null;
+
+  if (!geminiResponse.ok) {
+    return json({ error: geminiBody?.error?.message || 'Gemini feedback request failed.' }, 502);
+  }
+
+  const text = geminiBody ? getGeminiText(geminiBody) : '';
+
+  if (!text) {
+    return json({ error: 'Gemini response did not include feedback text.' }, 502);
+  }
+
+  try {
+    const feedback = JSON.parse(text) as unknown;
+
+    if (!isFeedbackResponse(feedback)) {
+      return json({ error: 'Gemini response did not match the expected feedback format.' }, 502);
+    }
+
+    return json(feedback);
+  } catch {
+    return json({ error: 'Gemini response was not valid JSON.' }, 502);
+  }
+}
