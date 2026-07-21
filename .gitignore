@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+.env
+.env.*
+
+# Previous no-build prototype files kept locally only.
+/app.js
+/style.css
+/manifest.webmanifest
+/service-worker.js
+/questions.json
+/icons/

@@ -1,0 +1,112 @@
+[
+  {
+    "id": "supplier-qualification-001",
+    "module": "Supplier Qualification",
+    "promptLabel": "Customer asks",
+    "question": "What happens when a supplier's certificate expires?",
+    "corrected": "If a supplier's certificate expires, the supplier may be restricted from processing new orders.",
+    "natural": "If a supplier's certificate expires, the system can issue a reminder, restrict new transactions, or trigger a requalification process, depending on the procurement policy.",
+    "mainImprovement": "Use the present simple when explaining a general business rule.",
+    "expression": "trigger a requalification process",
+    "meaning": "触发重新认证流程"
+  },
+  {
+    "id": "supplier-onboarding-001",
+    "module": "Supplier Onboarding",
+    "promptLabel": "Customer asks",
+    "question": "Can suppliers update their own bank account information?",
+    "corrected": "Suppliers can submit changes to their bank account information, but the changes must be reviewed before they take effect.",
+    "natural": "Suppliers can submit bank account changes through the supplier portal, but the updates must go through approval before they become effective.",
+    "mainImprovement": "Separate what the supplier can do from what the company must approve.",
+    "expression": "take effect",
+    "meaning": "生效"
+  },
+  {
+    "id": "approval-workflow-001",
+    "module": "Approval Workflow",
+    "promptLabel": "Customer asks",
+    "question": "Can different purchasing organizations use different approval workflows?",
+    "corrected": "Yes, different purchasing organizations can use different approval workflows.",
+    "natural": "Yes. The workflow can be configured by purchasing organization, business type, amount, or other predefined conditions.",
+    "mainImprovement": "Add configuration conditions to make the answer sound more specific and business-ready.",
+    "expression": "predefined conditions",
+    "meaning": "预设条件"
+  },
+  {
+    "id": "purchase-orders-001",
+    "module": "Purchase Orders",
+    "promptLabel": "Customer asks",
+    "question": "How does the system prevent users from placing orders with an unqualified supplier?",
+    "corrected": "The system checks the supplier's qualification status before the purchase order is submitted.",
+    "natural": "The system validates the supplier's qualification status before submission and blocks the transaction if the required conditions are not met.",
+    "mainImprovement": "Use precise verbs such as validate and block when explaining system controls.",
+    "expression": "the required conditions are not met",
+    "meaning": "未满足必要条件"
+  },
+  {
+    "id": "requirement-discussion-001",
+    "module": "Requirement Discussion",
+    "promptLabel": "Customer asks",
+    "question": "Is this requirement supported by the standard product, or does it require customization?",
+    "corrected": "The standard product supports the core process, but this specific rule may require customization.",
+    "natural": "The standard product covers the core process, but this specific rule would require a configurable extension or a customized enhancement.",
+    "mainImprovement": "Use may or would to avoid overpromising before the requirement is confirmed.",
+    "expression": "configurable extension",
+    "meaning": "可配置扩展"
+  },
+  {
+    "id": "supplier-risk-001",
+    "module": "Supplier Risk",
+    "promptLabel": "Customer asks",
+    "question": "What should happen if a supplier is marked as high risk?",
+    "corrected": "If a supplier is marked as high risk, the system should require additional review before new transactions are approved.",
+    "natural": "If a supplier is marked as high risk, the system can trigger an additional review, require management approval, or temporarily restrict new transactions.",
+    "mainImprovement": "Describe the risk status first, then explain the system action.",
+    "expression": "temporarily restrict new transactions",
+    "meaning": "临时限制新交易"
+  },
+  {
+    "id": "supplier-portal-001",
+    "module": "Supplier Portal",
+    "promptLabel": "Customer asks",
+    "question": "Can suppliers upload qualification documents by themselves?",
+    "corrected": "Yes, suppliers can upload qualification documents by themselves through the portal.",
+    "natural": "Yes. Suppliers can upload qualification documents through the portal, and the buyer can review and approve them in the system.",
+    "mainImprovement": "Mention both the supplier action and the buyer review step.",
+    "expression": "review and approve them",
+    "meaning": "审核并批准它们"
+  },
+  {
+    "id": "master-data-001",
+    "module": "Master Data",
+    "promptLabel": "Customer asks",
+    "question": "Who can change a supplier's master data after onboarding?",
+    "corrected": "After onboarding, supplier master data can be changed by authorized users.",
+    "natural": "After onboarding, supplier master data can only be changed by authorized users, and key fields may require an approval workflow.",
+    "mainImprovement": "Use passive voice when the responsible role is more important than a specific person.",
+    "expression": "authorized users",
+    "meaning": "授权用户"
+  },
+  {
+    "id": "compliance-001",
+    "module": "Compliance",
+    "promptLabel": "Customer asks",
+    "question": "How can the system make sure suppliers accept the code of conduct?",
+    "corrected": "The system can require suppliers to accept the code of conduct before they complete onboarding.",
+    "natural": "The system can make acceptance of the code of conduct a mandatory onboarding step and record the acceptance date for compliance tracking.",
+    "mainImprovement": "Use make something mandatory to describe a required process step.",
+    "expression": "mandatory onboarding step",
+    "meaning": "必填的准入步骤"
+  },
+  {
+    "id": "exception-handling-001",
+    "module": "Exception Handling",
+    "promptLabel": "Customer asks",
+    "question": "Can buyers create an exception for an urgent order?",
+    "corrected": "Buyers can create an exception for an urgent order if the policy allows it.",
+    "natural": "Buyers can request an exception for an urgent order, but the exception should be approved and recorded according to the procurement policy.",
+    "mainImprovement": "Use request an exception when approval is still required.",
+    "expression": "request an exception",
+    "meaning": "申请例外处理"
+  }
+]
