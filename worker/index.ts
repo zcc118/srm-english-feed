@@ -22,6 +22,11 @@ type FeedbackResponse = {
   }>;
 };
 
+type FeedbackApiResponse = FeedbackResponse & {
+  source: 'gemini';
+  model: string;
+};
+
 type GeminiResponse = {
   candidates?: Array<{
     content?: {
@@ -209,7 +214,11 @@ async function handleFeedback(request: Request, env: Env) {
       return json({ error: 'Gemini response did not match the expected feedback format.' }, 502);
     }
 
-    return json(feedback);
+    return json({
+      ...feedback,
+      source: 'gemini',
+      model
+    } satisfies FeedbackApiResponse);
   } catch {
     return json({ error: 'Gemini response was not valid JSON.' }, 502);
   }

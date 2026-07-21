@@ -33,6 +33,8 @@ type ApiFeedbackResponse = {
   natural: string;
   mainIssue: string;
   expressions: FeedbackExpression[];
+  source?: 'gemini';
+  model?: string;
 };
 
 export function getFeedbackMode() {
