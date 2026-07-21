@@ -2,33 +2,45 @@
 
 A lightweight React/Vite PWA for professional English practice in SRM, procurement, supplier management, and enterprise software implementation scenarios.
 
-The app keeps the fixed flow: Question -> Answer -> Feedback -> Next Question. It is not a chatbot.
+The app keeps one fixed flow: Question -> Answer -> Feedback -> Next Question. It is not a chatbot.
+
+## Architecture
+
+```text
+PWA frontend
+-> POST /api/feedback
+-> Cloudflare Worker
+-> Gemini API
+-> structured JSON feedback
+```
+
+The frontend never stores or calls the Gemini API key directly. The key is read only by the Worker from `env.GEMINI_API_KEY`.
+
+Static files are built into `dist/` by Vite and served by Cloudflare Workers Static Assets through the `ASSETS` binding.
 
 ## Feedback Modes
 
 The frontend supports two modes:
 
 ```bash
-VITE_FEEDBACK_MODE=mock
 VITE_FEEDBACK_MODE=api
+VITE_FEEDBACK_MODE=mock
 ```
 
-- `mock`: uses preset feedback from `public/questions.json`.
-- `api`: sends the answer to `POST /api/feedback`, which runs as a Cloudflare Pages Function and calls Gemini.
+- `api`: calls `POST /api/feedback`. This is the default.
+- `mock`: uses preset feedback from `public/questions.json` for frontend-only testing.
 
-Use `mock` for local frontend-only development. Use `api` when Cloudflare Functions and `GEMINI_API_KEY` are configured.
+No API key may use a `VITE_` prefix.
 
-## Gemini API Configuration
+## Gemini Worker Configuration
 
-The Gemini API key must never be placed in frontend code.
-
-Set this Cloudflare Pages secret:
+Required Worker secret:
 
 ```text
 GEMINI_API_KEY
 ```
 
-Optional environment variable:
+Optional Worker variable:
 
 ```text
 GEMINI_MODEL
@@ -40,26 +52,16 @@ If `GEMINI_MODEL` is not set, the Worker defaults to:
 gemini-2.5-flash-lite
 ```
 
-The request flow is:
-
-```text
-PWA frontend
--> POST /api/feedback
--> Cloudflare Pages Function
--> Gemini API
--> structured JSON feedback
-```
-
-The API response shape is:
+The Worker returns:
 
 ```json
 {
-  "corrected": "Only clear grammar and wording corrections",
-  "natural": "More natural business English version",
-  "mainIssue": "中文简要解释最主要的问题",
+  "corrected": "只纠正明确的语法和用词错误",
+  "natural": "更自然的商务英语版本",
+  "mainIssue": "用中文简要解释最主要的问题",
   "expressions": [
     {
-      "phrase": "useful English phrase",
+      "phrase": "值得学习的英文表达",
       "meaning": "中文含义"
     }
   ]
@@ -74,85 +76,85 @@ Install dependencies:
 npm install
 ```
 
-Run frontend-only mock mode:
+Frontend-only mock mode:
 
 ```bash
 cp .env.example .env
 npm run dev
 ```
 
-Run with local Cloudflare Pages Functions:
+Local Worker + Static Assets mode:
 
 ```bash
-VITE_FEEDBACK_MODE=api npm run build
-npx wrangler pages dev dist
+cp .dev.vars.example .dev.vars
 ```
 
-For local API testing, provide the Gemini secret to Wrangler when prompted, or use Wrangler's local environment support.
+Edit `.dev.vars` and set:
 
-## Build
+```text
+GEMINI_API_KEY=your-local-gemini-api-key
+GEMINI_MODEL=gemini-2.5-flash-lite
+```
+
+Then run:
 
 ```bash
+npm run worker:dev
+```
+
+This command builds the React app and starts Wrangler with the Worker serving both `/api/feedback` and the static PWA.
+
+## Build And Type Check
+
+```bash
+npm run typecheck
 npm run build
 ```
 
-The production build is written to:
+The production frontend build is written to:
 
 ```text
 dist/
 ```
 
-## Cloudflare Pages Deployment
+## Deploy With Wrangler
 
-Cloudflare Pages settings:
+Set the production secret:
 
-- Framework preset: `Vite`
-- Build command: `npm run build`
-- Build output directory: `dist`
-- Root directory: repository root
-
-Set production environment variables in Cloudflare Pages:
-
-```text
-VITE_FEEDBACK_MODE=api
-GEMINI_MODEL=gemini-2.5-flash-lite
+```bash
+npx wrangler secret put GEMINI_API_KEY
 ```
 
-Set production secret:
+Deploy:
 
-```text
-GEMINI_API_KEY
+```bash
+npm run build
+npx wrangler deploy
 ```
 
-Cloudflare will deploy the Pages Function from:
+You can also run the package script:
 
-```text
-functions/api/feedback.ts
+```bash
+npm run deploy
 ```
 
-## Deployment Option 1: Connect GitHub
+The Worker deployment is configured in:
 
-1. Commit and push this project to GitHub.
-2. Open Cloudflare Dashboard.
-3. Go to Workers & Pages.
-4. Create a Pages project and connect the GitHub repository.
-5. Select the `Vite` framework preset.
-6. Set build command to `npm run build`.
-7. Set output directory to `dist`.
-8. Add `VITE_FEEDBACK_MODE=api`.
-9. Add `GEMINI_MODEL` if you want a model other than the default.
-10. Add the `GEMINI_API_KEY` secret.
-11. Deploy.
+```text
+wrangler.jsonc
+```
 
-## Deployment Option 2: Direct Upload
+Important settings:
 
-Direct Upload is still possible for frontend-only mock mode.
-
-For real Gemini feedback, use GitHub-connected Cloudflare Pages or another deployment path that includes Pages Functions and secrets.
+- `main`: `worker/index.ts`
+- `assets.directory`: `./dist`
+- `assets.binding`: `ASSETS`
+- `assets.not_found_handling`: `single-page-application`
+- `assets.run_worker_first`: `["/api/*"]`
 
 ## iPhone Check
 
-1. Open the deployed URL in iPhone Safari.
+1. Open the deployed Worker URL in iPhone Safari.
 2. Confirm the first screen shows a question immediately.
 3. Type an English answer.
 4. Tap `Get Feedback`.
@@ -165,9 +167,8 @@ For real Gemini feedback, use GitHub-connected Cloudflare Pages or another deplo
 ## Project Structure
 
 ```text
-functions/
-└── api/
-    └── feedback.ts
+worker/
+└── index.ts
 
 src/
 ├── components/

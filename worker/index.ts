@@ -1,11 +1,9 @@
 type Env = {
+  ASSETS: {
+    fetch: (request: Request) => Promise<Response>;
+  };
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
-};
-
-type PagesContext = {
-  request: Request;
-  env: Env;
 };
 
 type FeedbackRequest = {
@@ -131,7 +129,11 @@ function buildPrompt(payload: Required<FeedbackRequest>) {
   ].join('\n');
 }
 
-export async function onRequestPost({ request, env }: PagesContext) {
+async function handleFeedback(request: Request, env: Env) {
+  if (request.method !== 'POST') {
+    return json({ error: 'Method not allowed.' }, 405);
+  }
+
   if (!env.GEMINI_API_KEY) {
     return json({ error: 'GEMINI_API_KEY is not configured.' }, 500);
   }
@@ -162,8 +164,8 @@ export async function onRequestPost({ request, env }: PagesContext) {
   const geminiResponse = await fetch(url, {
     method: 'POST',
     headers: {
-      'x-goog-api-key': env.GEMINI_API_KEY,
-      'Content-Type': 'application/json'
+      'Content-Type': 'application/json',
+      'x-goog-api-key': env.GEMINI_API_KEY
     },
     body: JSON.stringify({
       contents: [
@@ -182,12 +184,8 @@ export async function onRequestPost({ request, env }: PagesContext) {
       ],
       generationConfig: {
         temperature: 0.2,
-        responseFormat: {
-          text: {
-            mimeType: 'application/json',
-            schema: responseSchema
-          }
-        }
+        responseMimeType: 'application/json',
+        responseSchema
       }
     })
   });
@@ -216,3 +214,21 @@ export async function onRequestPost({ request, env }: PagesContext) {
     return json({ error: 'Gemini response was not valid JSON.' }, 502);
   }
 }
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (url.pathname === '/api/feedback') {
+      return handleFeedback(request, env);
+    }
+
+    if (url.pathname.startsWith('/api/')) {
+      return json({ error: 'Not found.' }, 404);
+    }
+
+    return env.ASSETS.fetch(request);
+  }
+} satisfies {
+  fetch: (request: Request, env: Env) => Promise<Response>;
+};

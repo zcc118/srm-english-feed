@@ -36,7 +36,7 @@ type ApiFeedbackResponse = {
 };
 
 export function getFeedbackMode() {
-  return import.meta.env.VITE_FEEDBACK_MODE === 'api' ? 'api' : 'mock';
+  return import.meta.env.VITE_FEEDBACK_MODE === 'mock' ? 'mock' : 'api';
 }
 
 export async function requestApiFeedback(question: Question, answer: string): Promise<Feedback> {
