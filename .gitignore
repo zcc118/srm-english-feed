@@ -13,3 +13,9 @@ dist/
 /service-worker.js
 /questions.json
 /icons/
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+!.env.example
