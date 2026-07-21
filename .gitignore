@@ -4,6 +4,7 @@ dist/
 *.log
 .env
 .env.*
+.dev.vars
 
 # Previous no-build prototype files kept locally only.
 /app.js
