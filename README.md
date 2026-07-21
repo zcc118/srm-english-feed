@@ -49,7 +49,7 @@ GEMINI_MODEL
 If `GEMINI_MODEL` is not set, the Worker defaults to:
 
 ```text
-gemini-2.5-flash-lite
+gemini-3.1-flash-lite
 ```
 
 The Worker returns:
@@ -93,7 +93,7 @@ Edit `.dev.vars` and set:
 
 ```text
 GEMINI_API_KEY=your-local-gemini-api-key
-GEMINI_MODEL=gemini-2.5-flash-lite
+GEMINI_MODEL=gemini-3.1-flash-lite
 ```
 
 Then run:
