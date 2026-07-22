@@ -13,11 +13,15 @@ export function FeedbackCard({ feedback }: FeedbackCardProps) {
       </div>
       <div className="feedback-block">
         <h2>Corrected Version</h2>
-        <p>{feedback.corrected}</p>
+        <p>{feedback.grammarCorrection}</p>
       </div>
       <div className="feedback-block featured">
-        <h2>Natural Business Version</h2>
-        <p>{feedback.natural}</p>
+        <h2>Natural Business English</h2>
+        <p>{feedback.naturalBusinessEnglish}</p>
+      </div>
+      <div className="feedback-block consultant-version">
+        <h2>Consultant Version</h2>
+        <p>{feedback.consultantVersion}</p>
       </div>
       <div className="feedback-block">
         <h2>Main Improvement</h2>

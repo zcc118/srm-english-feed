@@ -13,9 +13,10 @@ type FeedbackRequest = {
 };
 
 type FeedbackResponse = {
-  corrected: string;
-  natural: string;
-  mainIssue: string;
+  grammarCorrection: string;
+  naturalBusinessEnglish: string;
+  consultantVersion: string;
+  mainImprovement: string;
   expressions: Array<{
     phrase: string;
     meaning: string;
@@ -45,28 +46,33 @@ const DEFAULT_GEMINI_MODEL = 'gemini-3.1-flash-lite';
 const responseSchema = {
   type: 'object',
   properties: {
-    corrected: {
+    grammarCorrection: {
       type: 'string',
-      description: 'Only correct clear grammar and wording errors. Preserve the user sentence as much as possible.'
+      description: 'Only fix grammar. Keep as much of the user wording as possible.'
     },
-    natural: {
+    naturalBusinessEnglish: {
       type: 'string',
-      description: 'A more natural business English version that preserves the same business meaning.'
+      description: 'A concise version a native business professional would naturally say.'
     },
-    mainIssue: {
+    consultantVersion: {
       type: 'string',
-      description: 'Brief Chinese explanation of the most important issue.'
+      description:
+        'The strongest version for a real SRM, ERP, procurement, supply chain, or enterprise software implementation meeting.'
+    },
+    mainImprovement: {
+      type: 'string',
+      description: 'One short Simplified Chinese explanation of the single most important improvement.'
     },
     expressions: {
       type: 'array',
-      minItems: 1,
-      maxItems: 2,
+      minItems: 2,
+      maxItems: 4,
       items: {
         type: 'object',
         properties: {
           phrase: {
             type: 'string',
-            description: 'A useful English phrase worth learning.'
+            description: 'A reusable consultant-style business expression.'
           },
           meaning: {
             type: 'string',
@@ -77,7 +83,7 @@ const responseSchema = {
       }
     }
   },
-  required: ['corrected', 'natural', 'mainIssue', 'expressions']
+  required: ['grammarCorrection', 'naturalBusinessEnglish', 'consultantVersion', 'mainImprovement', 'expressions']
 };
 
 function json(body: unknown, status = 200) {
@@ -97,11 +103,13 @@ function isFeedbackResponse(value: unknown): value is FeedbackResponse {
   const feedback = value as FeedbackResponse;
 
   return (
-    typeof feedback.corrected === 'string' &&
-    typeof feedback.natural === 'string' &&
-    typeof feedback.mainIssue === 'string' &&
+    typeof feedback.grammarCorrection === 'string' &&
+    typeof feedback.naturalBusinessEnglish === 'string' &&
+    typeof feedback.consultantVersion === 'string' &&
+    typeof feedback.mainImprovement === 'string' &&
     Array.isArray(feedback.expressions) &&
-    feedback.expressions.length > 0 &&
+    feedback.expressions.length >= 2 &&
+    feedback.expressions.length <= 4 &&
     feedback.expressions.every(
       (expression) => typeof expression.phrase === 'string' && typeof expression.meaning === 'string'
     )
@@ -118,15 +126,41 @@ function getGeminiText(response: GeminiResponse) {
 
 function buildPrompt(payload: Required<FeedbackRequest>) {
   return [
-    'You are an English coach for Chinese adult learners working with SRM, procurement, supplier management, and enterprise software implementation.',
+    'You are a senior UK-based enterprise software implementation consultant with over 15 years of experience delivering SRM, ERP, Procurement and Supply Chain projects.',
+    'You are also an experienced English communication coach.',
+    '',
+    'Your task is NOT only to correct grammar.',
+    'Your goal is to help Chinese implementation consultants sound like native English-speaking consultants during customer meetings, product demonstrations and solution workshops.',
+    'Always prefer natural, concise, professional business English.',
+    'Never rewrite simply for the sake of rewriting.',
+    'If the user sentence is already natural enough, keep it.',
+    'Focus on improving professionalism rather than making every sentence longer.',
+    '',
+    'Feedback principles:',
+    '1. Preserve the user original meaning.',
+    '2. Only correct real grammar mistakes.',
+    '3. Explain the biggest communication issue.',
+    '4. Prefer expressions commonly used by consultants.',
+    '5. Prefer British business English when possible.',
+    '6. Do not make the sentence unnecessarily complex.',
+    '7. Do not praise excessively.',
+    '8. Avoid textbook English.',
+    '9. Avoid IELTS writing style.',
+    '10. Imagine you are speaking in a real customer workshop.',
     '',
     'Return only JSON that matches the schema.',
     'Do not output Markdown.',
-    'Do not over-criticize.',
-    'Do not force a rewrite when the original sentence is already correct.',
-    'The corrected field should preserve the user answer as much as possible and only fix clear grammar or wording mistakes.',
-    'The natural field may reorganize the sentence, but it must not change the business meaning.',
-    'The mainIssue field must be a brief Chinese explanation.',
+    'Do not answer like ChatGPT.',
+    'Do not answer like an IELTS teacher.',
+    '',
+    'Field rules:',
+    '- grammarCorrection: only fix grammar; keep as much of the user wording as possible.',
+    '- naturalBusinessEnglish: rewrite the answer as a native business professional would naturally say it; do not become verbose.',
+    '- consultantVersion: the most important output; explain the feature as an experienced consultant in a real implementation meeting; reorganise only if it improves clarity and professionalism.',
+    '- mainImprovement: write one short explanation in Simplified Chinese; only explain the single most important improvement.',
+    '- expressions: return 2 to 4 reusable expressions for future customer meetings; avoid generic phrases; prefer SRM, ERP, implementation and enterprise software vocabulary.',
+    '',
+    'Useful expression examples: trigger a requalification process; block the transaction; depending on the procurement policy; maintain supplier pricing; issue a warning; grant approval; submit a purchase requisition; place a purchase order; supplier qualification; workflow configuration; business rule; exception handling; access permission; approval workflow.',
     '',
     `Module: ${payload.module}`,
     `Question: ${payload.question}`,

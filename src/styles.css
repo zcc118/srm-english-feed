@@ -197,6 +197,19 @@ textarea:focus {
   background: #f0f6ff;
 }
 
+.feedback-block.consultant-version {
+  margin: 0 -4px;
+  padding: 14px 14px 16px;
+  border: 1px solid #b9ddcc;
+  border-radius: 16px;
+  background: #effaf5;
+}
+
+.feedback-block.consultant-version p {
+  color: #123b2a;
+  font-weight: 650;
+}
+
 .feedback-block.expression p {
   color: #146c43;
   font-weight: 800;

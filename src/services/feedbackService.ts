@@ -7,8 +7,9 @@ export type FeedbackExpression = {
 
 export type Feedback = {
   yourAnswer: string;
-  corrected: string;
-  natural: string;
+  grammarCorrection: string;
+  naturalBusinessEnglish: string;
+  consultantVersion: string;
   mainImprovement: string;
   expressions: FeedbackExpression[];
 };
@@ -16,8 +17,9 @@ export type Feedback = {
 export function getPresetFeedback(question: Question, answer: string): Feedback {
   return {
     yourAnswer: answer.trim(),
-    corrected: question.corrected,
-    natural: question.natural,
+    grammarCorrection: question.corrected,
+    naturalBusinessEnglish: question.natural,
+    consultantVersion: question.natural,
     mainImprovement: question.mainImprovement,
     expressions: [
       {
@@ -29,9 +31,10 @@ export function getPresetFeedback(question: Question, answer: string): Feedback 
 }
 
 type ApiFeedbackResponse = {
-  corrected: string;
-  natural: string;
-  mainIssue: string;
+  grammarCorrection: string;
+  naturalBusinessEnglish: string;
+  consultantVersion: string;
+  mainImprovement: string;
   expressions: FeedbackExpression[];
   source?: 'gemini';
   model?: string;
@@ -60,15 +63,16 @@ export async function requestApiFeedback(question: Question, answer: string): Pr
     throw new Error(payload && 'error' in payload && payload.error ? payload.error : 'Unable to get feedback.');
   }
 
-  if (!payload || !('corrected' in payload)) {
+  if (!payload || !('grammarCorrection' in payload)) {
     throw new Error('The feedback response was invalid.');
   }
 
   return {
     yourAnswer: answer.trim(),
-    corrected: payload.corrected,
-    natural: payload.natural,
-    mainImprovement: payload.mainIssue,
+    grammarCorrection: payload.grammarCorrection,
+    naturalBusinessEnglish: payload.naturalBusinessEnglish,
+    consultantVersion: payload.consultantVersion,
+    mainImprovement: payload.mainImprovement,
     expressions: payload.expressions
   };
 }

@@ -56,9 +56,10 @@ The Worker returns:
 
 ```json
 {
-  "corrected": "只纠正明确的语法和用词错误",
-  "natural": "更自然的商务英语版本",
-  "mainIssue": "用中文简要解释最主要的问题",
+  "grammarCorrection": "只纠正明确的语法和用词错误",
+  "naturalBusinessEnglish": "更自然的商务英语版本",
+  "consultantVersion": "像资深企业软件实施顾问在客户会议中的表达",
+  "mainImprovement": "用中文简要解释最主要的问题",
   "expressions": [
     {
       "phrase": "值得学习的英文表达",
@@ -159,7 +160,7 @@ Important settings:
 3. Type an English answer.
 4. Tap `Get Feedback`.
 5. Confirm loading appears while feedback is requested.
-6. Confirm corrected, natural, main issue, and useful expression fields appear.
+6. Confirm grammar correction, natural business English, consultant version, main improvement, and useful expression fields appear.
 7. Tap `Next Question`.
 8. Use Safari Share -> Add to Home Screen.
 9. Open SRM English from the home screen.
