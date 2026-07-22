@@ -269,6 +269,22 @@ function buildTranscriptionPrompt() {
   ].join('\n');
 }
 
+async function callGeminiTranscription(env: Env, audio: File) {
+  const audioBase64 = arrayBufferToBase64(await audio.arrayBuffer());
+
+  return callGeminiJson(env, buildTranscriptionPrompt(), transcriptionResponseSchema, [
+    {
+      text: buildTranscriptionPrompt()
+    },
+    {
+      inline_data: {
+        mime_type: audio.type || 'audio/webm',
+        data: audioBase64
+      }
+    }
+  ]);
+}
+
 async function handleFeedback(request: Request, env: Env) {
   if (request.method !== 'POST') {
     return json({ error: 'Method not allowed.' }, 405);
@@ -364,18 +380,7 @@ async function handleTranscribe(request: Request, env: Env) {
     return json({ error: 'Audio file is too large. Please keep recordings short.' }, 400);
   }
 
-  const audioBase64 = arrayBufferToBase64(await audio.arrayBuffer());
-  const geminiResult = await callGeminiJson(env, buildTranscriptionPrompt(), transcriptionResponseSchema, [
-    {
-      text: buildTranscriptionPrompt()
-    },
-    {
-      inline_data: {
-        mime_type: audio.type,
-        data: audioBase64
-      }
-    }
-  ]);
+  const geminiResult = await callGeminiTranscription(env, audio);
 
   if (!geminiResult.ok) {
     return json({ error: geminiResult.error }, 502);
@@ -396,21 +401,25 @@ async function handleTranscribe(request: Request, env: Env) {
 
 export default {
   async fetch(request, env) {
-    const url = new URL(request.url);
+    try {
+      const url = new URL(request.url);
 
-    if (url.pathname === '/api/feedback') {
-      return handleFeedback(request, env);
+      if (url.pathname === '/api/feedback') {
+        return handleFeedback(request, env);
+      }
+
+      if (url.pathname === '/api/transcribe') {
+        return handleTranscribe(request, env);
+      }
+
+      if (url.pathname.startsWith('/api/')) {
+        return json({ error: 'Not found.' }, 404);
+      }
+
+      return env.ASSETS.fetch(request);
+    } catch (caught) {
+      return json({ error: caught instanceof Error ? caught.message : 'Unexpected Worker error.' }, 500);
     }
-
-    if (url.pathname === '/api/transcribe') {
-      return handleTranscribe(request, env);
-    }
-
-    if (url.pathname.startsWith('/api/')) {
-      return json({ error: 'Not found.' }, 404);
-    }
-
-    return env.ASSETS.fetch(request);
   }
 } satisfies {
   fetch: (request: Request, env: Env) => Promise<Response>;
