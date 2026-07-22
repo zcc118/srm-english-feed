@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnswerInput } from './components/AnswerInput';
+import { AudioRecorder } from './components/AudioRecorder';
 import { FeedbackCard } from './components/FeedbackCard';
 import { QuestionCard } from './components/QuestionCard';
 import { getFeedback, type Feedback } from './services/feedbackService';
@@ -108,6 +109,7 @@ export default function App() {
   return (
     <main className="app-shell">
       <QuestionCard question={currentQuestion} current={currentIndex + 1} total={questions.length} />
+      <AudioRecorder disabled={isSubmitting} onTranscript={setAnswer} />
       <AnswerInput value={answer} isSubmitting={isSubmitting} onChange={setAnswer} onSubmit={handleFeedback} />
       {feedbackError ? (
         <section className="feedback-error" aria-live="polite">

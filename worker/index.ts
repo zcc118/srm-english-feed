@@ -23,6 +23,10 @@ type FeedbackResponse = {
   }>;
 };
 
+type TranscriptionResponse = {
+  transcript: string;
+};
+
 type FeedbackApiResponse = FeedbackResponse & {
   source: 'gemini';
   model: string;
@@ -42,8 +46,9 @@ type GeminiResponse = {
 };
 
 const DEFAULT_GEMINI_MODEL = 'gemini-3.1-flash-lite';
+const MAX_AUDIO_BYTES = 8 * 1024 * 1024;
 
-const responseSchema = {
+const feedbackResponseSchema = {
   type: 'object',
   properties: {
     grammarCorrection: {
@@ -86,6 +91,17 @@ const responseSchema = {
   required: ['grammarCorrection', 'naturalBusinessEnglish', 'consultantVersion', 'mainImprovement', 'expressions']
 };
 
+const transcriptionResponseSchema = {
+  type: 'object',
+  properties: {
+    transcript: {
+      type: 'string',
+      description: 'English transcript of the audio. Preserve the speaker wording. Only restore punctuation and casing.'
+    }
+  },
+  required: ['transcript']
+};
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -93,6 +109,10 @@ function json(body: unknown, status = 200) {
       'Content-Type': 'application/json; charset=utf-8'
     }
   });
+}
+
+function isTranscriptionResponse(value: unknown): value is TranscriptionResponse {
+  return Boolean(value && typeof value === 'object' && typeof (value as TranscriptionResponse).transcript === 'string');
 }
 
 function isFeedbackResponse(value: unknown): value is FeedbackResponse {
@@ -116,12 +136,80 @@ function isFeedbackResponse(value: unknown): value is FeedbackResponse {
   );
 }
 
+function arrayBufferToBase64(buffer: ArrayBuffer) {
+  const bytes = new Uint8Array(buffer);
+  const chunkSize = 0x8000;
+  let binary = '';
+
+  for (let index = 0; index < bytes.length; index += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + chunkSize));
+  }
+
+  return btoa(binary);
+}
+
 function getGeminiText(response: GeminiResponse) {
   return response.candidates?.[0]?.content?.parts
     ?.map((part) => part.text)
     .filter(Boolean)
     .join('')
     .trim();
+}
+
+async function callGeminiJson(env: Env, prompt: string, schema: Record<string, unknown>, parts?: Array<Record<string, unknown>>) {
+  const model = env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+
+  const geminiResponse = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': env.GEMINI_API_KEY || ''
+    },
+    body: JSON.stringify({
+      contents: [
+        {
+          role: 'user',
+          parts: parts ?? [
+            {
+              text: prompt
+            }
+          ]
+        }
+      ],
+      generationConfig: {
+        temperature: 0.2,
+        responseMimeType: 'application/json',
+        responseSchema: schema
+      }
+    })
+  });
+
+  const geminiBody = (await geminiResponse.json().catch(() => null)) as GeminiResponse | null;
+
+  if (!geminiResponse.ok) {
+    return {
+      ok: false as const,
+      model,
+      error: geminiBody?.error?.message || 'Gemini request failed.'
+    };
+  }
+
+  const text = geminiBody ? getGeminiText(geminiBody) : '';
+
+  if (!text) {
+    return {
+      ok: false as const,
+      model,
+      error: 'Gemini response did not include text.'
+    };
+  }
+
+  return {
+    ok: true as const,
+    model,
+    text
+  };
 }
 
 function buildPrompt(payload: Required<FeedbackRequest>) {
@@ -168,6 +256,19 @@ function buildPrompt(payload: Required<FeedbackRequest>) {
   ].join('\n');
 }
 
+function buildTranscriptionPrompt() {
+  return [
+    'Transcribe the audio into English only.',
+    'Do not correct grammar.',
+    'Do not polish the sentence.',
+    'Do not rewrite the speaker wording.',
+    'Preserve the original wording as much as possible.',
+    'Only restore punctuation and casing.',
+    'Return JSON only.',
+    'The JSON must match this structure: {"transcript":"..."}'
+  ].join('\n');
+}
+
 async function handleFeedback(request: Request, env: Env) {
   if (request.method !== 'POST') {
     return json({ error: 'Method not allowed.' }, 405);
@@ -197,52 +298,22 @@ async function handleFeedback(request: Request, env: Env) {
     return json({ error: 'Answer is too long. Please keep it under 2000 characters.' }, 400);
   }
 
-  const model = env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const geminiResult = await callGeminiJson(
+    env,
+    buildPrompt({
+      question,
+      answer,
+      module: moduleName
+    }),
+    feedbackResponseSchema
+  );
 
-  const geminiResponse = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': env.GEMINI_API_KEY
-    },
-    body: JSON.stringify({
-      contents: [
-        {
-          role: 'user',
-          parts: [
-            {
-              text: buildPrompt({
-                question,
-                answer,
-                module: moduleName
-              })
-            }
-          ]
-        }
-      ],
-      generationConfig: {
-        temperature: 0.2,
-        responseMimeType: 'application/json',
-        responseSchema
-      }
-    })
-  });
-
-  const geminiBody = (await geminiResponse.json().catch(() => null)) as GeminiResponse | null;
-
-  if (!geminiResponse.ok) {
-    return json({ error: geminiBody?.error?.message || 'Gemini feedback request failed.' }, 502);
-  }
-
-  const text = geminiBody ? getGeminiText(geminiBody) : '';
-
-  if (!text) {
-    return json({ error: 'Gemini response did not include feedback text.' }, 502);
+  if (!geminiResult.ok) {
+    return json({ error: geminiResult.error }, 502);
   }
 
   try {
-    const feedback = JSON.parse(text) as unknown;
+    const feedback = JSON.parse(geminiResult.text) as unknown;
 
     if (!isFeedbackResponse(feedback)) {
       return json({ error: 'Gemini response did not match the expected feedback format.' }, 502);
@@ -251,10 +322,75 @@ async function handleFeedback(request: Request, env: Env) {
     return json({
       ...feedback,
       source: 'gemini',
-      model
+      model: geminiResult.model
     } satisfies FeedbackApiResponse);
   } catch {
     return json({ error: 'Gemini response was not valid JSON.' }, 502);
+  }
+}
+
+async function handleTranscribe(request: Request, env: Env) {
+  if (request.method !== 'POST') {
+    return json({ error: 'Method not allowed.' }, 405);
+  }
+
+  if (!env.GEMINI_API_KEY) {
+    return json({ error: 'GEMINI_API_KEY is not configured.' }, 500);
+  }
+
+  let formData: FormData;
+
+  try {
+    formData = await request.formData();
+  } catch {
+    return json({ error: 'Invalid multipart form data.' }, 400);
+  }
+
+  const audio = formData.get('audio');
+
+  if (!(audio instanceof File)) {
+    return json({ error: 'audio file is required.' }, 400);
+  }
+
+  if (!audio.type.startsWith('audio/')) {
+    return json({ error: 'Only audio uploads are supported.' }, 400);
+  }
+
+  if (!audio.size) {
+    return json({ error: 'Audio file is empty.' }, 400);
+  }
+
+  if (audio.size > MAX_AUDIO_BYTES) {
+    return json({ error: 'Audio file is too large. Please keep recordings short.' }, 400);
+  }
+
+  const audioBase64 = arrayBufferToBase64(await audio.arrayBuffer());
+  const geminiResult = await callGeminiJson(env, buildTranscriptionPrompt(), transcriptionResponseSchema, [
+    {
+      text: buildTranscriptionPrompt()
+    },
+    {
+      inline_data: {
+        mime_type: audio.type,
+        data: audioBase64
+      }
+    }
+  ]);
+
+  if (!geminiResult.ok) {
+    return json({ error: geminiResult.error }, 502);
+  }
+
+  try {
+    const transcription = JSON.parse(geminiResult.text) as unknown;
+
+    if (!isTranscriptionResponse(transcription)) {
+      return json({ error: 'Gemini response did not match the expected transcription format.' }, 502);
+    }
+
+    return json(transcription);
+  } catch {
+    return json({ error: 'Gemini transcription response was not valid JSON.' }, 502);
   }
 }
 
@@ -264,6 +400,10 @@ export default {
 
     if (url.pathname === '/api/feedback') {
       return handleFeedback(request, env);
+    }
+
+    if (url.pathname === '/api/transcribe') {
+      return handleTranscribe(request, env);
     }
 
     if (url.pathname.startsWith('/api/')) {

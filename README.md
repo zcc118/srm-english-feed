@@ -8,6 +8,9 @@ The app keeps one fixed flow: Question -> Answer -> Feedback -> Next Question. I
 
 ```text
 PWA frontend
+-> Record Audio or type an answer
+-> POST /api/transcribe
+-> Editable transcript
 -> POST /api/feedback
 -> Cloudflare Worker
 -> Gemini API
@@ -17,6 +20,47 @@ PWA frontend
 The frontend never stores or calls the Gemini API key directly. The key is read only by the Worker from `env.GEMINI_API_KEY`.
 
 Static files are built into `dist/` by Vite and served by Cloudflare Workers Static Assets through the `ASSETS` binding.
+
+## Voice Transcription
+
+The recording flow is:
+
+```text
+Question
+-> Record Audio
+-> Upload Audio
+-> Gemini Transcription
+-> Editable Transcript
+-> Get Feedback
+-> Feedback
+```
+
+The browser uses the native `MediaRecorder` API. No third-party recording library is used.
+
+Audio is uploaded to the Worker as `multipart/form-data`:
+
+```text
+POST /api/transcribe
+field: audio
+```
+
+The Worker calls Gemini with `GEMINI_API_KEY` and returns:
+
+```json
+{
+  "transcript": "The user's English answer with punctuation and casing restored."
+}
+```
+
+Transcription rules:
+
+- English transcription only
+- No grammar correction
+- No polishing
+- Preserve the user's original wording
+- Only restore punctuation and casing
+
+After transcription, the result is placed in the existing text box so the user can edit it before clicking `Get Feedback`.
 
 ## Feedback Modes
 
@@ -103,7 +147,9 @@ Then run:
 npm run worker:dev
 ```
 
-This command builds the React app and starts Wrangler with the Worker serving both `/api/feedback` and the static PWA.
+This command builds the React app and starts Wrangler with the Worker serving `/api/transcribe`, `/api/feedback`, and the static PWA.
+
+Recording requires a secure origin. Localhost and Wrangler local dev are supported by modern browsers.
 
 ## Build And Type Check
 
@@ -158,12 +204,14 @@ Important settings:
 1. Open the deployed Worker URL in iPhone Safari.
 2. Confirm the first screen shows a question immediately.
 3. Type an English answer.
-4. Tap `Get Feedback`.
-5. Confirm loading appears while feedback is requested.
-6. Confirm grammar correction, natural business English, consultant version, main improvement, and useful expression fields appear.
-7. Tap `Next Question`.
-8. Use Safari Share -> Add to Home Screen.
-9. Open SRM English from the home screen.
+4. Or tap `Record`, speak an answer, and tap `Stop`.
+5. Confirm the transcript fills the text box.
+6. Edit the transcript if needed.
+7. Tap `Get Feedback`.
+8. Confirm grammar correction, natural business English, consultant version, main improvement, and useful expression fields appear.
+9. Tap `Next Question`.
+10. Use Safari Share -> Add to Home Screen.
+11. Open SRM English from the home screen.
 
 ## Project Structure
 

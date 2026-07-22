@@ -88,6 +88,61 @@ h1 {
   padding: 16px;
 }
 
+.recorder-panel {
+  margin-top: 14px;
+  border: 1px solid #e1e5ee;
+  border-radius: 22px;
+  padding: 14px 16px;
+  background: #ffffff;
+  box-shadow: 0 18px 42px rgba(31, 42, 68, 0.08);
+}
+
+.recorder-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.record-button,
+.stop-button,
+.cancel-button {
+  min-height: 48px;
+  border: 0;
+  border-radius: 16px;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.record-button {
+  grid-column: 1 / -1;
+  background: #0f766e;
+}
+
+.stop-button {
+  background: #b42318;
+}
+
+.cancel-button {
+  background: #515b6b;
+}
+
+.recorder-status,
+.recorder-error {
+  margin: 10px 2px 0;
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 700;
+}
+
+.recorder-status {
+  color: #50617a;
+}
+
+.recorder-error {
+  color: #8a1f1f;
+}
+
 textarea {
   width: 100%;
   min-height: 154px;
